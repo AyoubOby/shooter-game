@@ -61,6 +61,11 @@ jobs:
           }
           JAVA
 
+      - name: App icon
+        run: |
+          cp -r icons/mipmap-* android/app/src/main/res/
+          sed -i 's/#FFFFFF/#111111/I' android/app/src/main/res/values/ic_launcher_background.xml
+
       - name: Sync web assets
         run: npx cap sync android
 
