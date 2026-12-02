@@ -62,7 +62,7 @@ html,body{overscroll-behavior:none}canvas{touch-action:none}
 <script src="three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),T=THREE;
-const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,joy={x:0,y:0,id:null,ox:0,oy:0},aim={id:null,x:0,y:0};
+const isTouch='ontouchstart' in window||navigator.maxTouchPoints>0,joy={x:0,y:0,id:null,ox:0,oy:0},aim={id:null,x:0,y:0},fire={id:null,x:0,y:0};
 const W=[
 {n:'AR-15',mag:30,rate:.09,dmg:34,pel:1,spr:.005,rel:1.7,auto:1,fov:58,bar:[55,90,70],snd:[1800,.1,.6],kick:1,mz:-.56,
  m:[[.07,.1,.5,0,0,0,0x2b2b2b],[.025,.025,.3,0,.03,-.38,0x111111],[.05,.16,.07,0,-.12,.05,0x1a1a1a],[.05,.12,.07,0,-.1,.2,0x222222],[.06,.09,.2,0,-.02,.33,0x2b2b2b],[.02,.04,.1,0,.07,-.05,0x111111]]},
@@ -163,7 +163,7 @@ function doReload(){const w=W[P.w];if(P.reload>0||P.ammo[P.w]===w.mag)return;P.r
 // input
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;if(e.code==='Space'){keys.space=1;e.preventDefault()}if(!playing)return;if(k==='r')doReload();if(k>='1'&&k<='4')sel(+k-1)});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0;if(e.code==='Space')keys.space=0});
-addEventListener('mousedown',e=>{if(!playing)return;if(e.button===0)mouse=true;if(e.button===2&&!P.reload)P.ads=true});
+addEventListener('mousedown',e=>{if(!playing)return;if(e.button===0)mouse=true;if(e.button===2&&P.reload<=0)P.ads=true});
 addEventListener('mouseup',e=>{if(e.button===0){mouse=false;P.fired=false}if(e.button===2)P.ads=false});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(playing)sel((P.w+(e.deltaY>0?1:3))%4)});
@@ -177,7 +177,7 @@ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockEleme
 // touch controls
 if(isTouch){document.body.classList.add('touch');$('hint').innerHTML='<b>Left side</b>: move joystick (push fully to sprint) · <b>Right side</b>: drag to aim<br>Buttons: FIRE, AIM (zoom), JUMP, R (reload), SWAP (next weapon), II (pause)<br>Headshots deal triple damage.'}
 const tb=(id,dn,up)=>{const b=$(id),f=fn=>e=>{e.preventDefault();e.stopPropagation();if(fn)fn()};b.addEventListener('touchstart',f(dn),{passive:false});['touchend','touchcancel'].forEach(n=>b.addEventListener(n,f(up),{passive:false}))};
-tb('bfire',()=>{mouse=true},()=>{mouse=false;P.fired=false});tb('bads',()=>{if(!P.reload)P.ads=!P.ads});tb('bjump',()=>{keys.space=1},()=>{keys.space=0});
+{const b=$('bfire');b.addEventListener('touchstart',e=>{e.preventDefault();e.stopPropagation();const t=e.changedTouches[0];fire.id=t.identifier;fire.x=t.clientX;fire.y=t.clientY;mouse=true},{passive:false});['touchend','touchcancel'].forEach(n=>b.addEventListener(n,e=>{e.preventDefault();e.stopPropagation();for(const t of e.changedTouches)if(t.identifier===fire.id){fire.id=null;mouse=false;P.fired=false}},{passive:false}))}tb('bads',()=>{if(P.reload<=0)P.ads=!P.ads});tb('bjump',()=>{keys.space=1},()=>{keys.space=0});
 tb('brel',doReload);tb('bwpn',()=>sel((P.w+1)%4));tb('bpause',()=>menu('pause'));
 const jb=$('jbase'),jk=$('jknob');
 addEventListener('touchstart',e=>{if(!playing)return;e.preventDefault();for(const t of e.changedTouches){
@@ -185,6 +185,7 @@ addEventListener('touchstart',e=>{if(!playing)return;e.preventDefault();for(cons
  else if(aim.id===null){aim.id=t.identifier;aim.x=t.clientX;aim.y=t.clientY}}},{passive:false});
 addEventListener('touchmove',e=>{if(!playing)return;e.preventDefault();for(const t of e.changedTouches){
  if(t.identifier===joy.id){let dx=(t.clientX-joy.ox)/50,dy=(t.clientY-joy.oy)/50;const m=Math.hypot(dx,dy);if(m>1){dx/=m;dy/=m}joy.x=dx;joy.y=dy;jk.style.transform=`translate(${dx*30}px,${dy*30}px)`}
+ else if(t.identifier===fire.id){const f=cam.fov/75;P.yaw-=(t.clientX-fire.x)*.005*f;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-(t.clientY-fire.y)*.005*f));fire.x=t.clientX;fire.y=t.clientY}
  else if(t.identifier===aim.id){const f=cam.fov/75;P.yaw-=(t.clientX-aim.x)*.005*f;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-(t.clientY-aim.y)*.005*f));aim.x=t.clientX;aim.y=t.clientY}}},{passive:false});
 ['touchend','touchcancel'].forEach(n=>addEventListener(n,e=>{for(const t of e.changedTouches){if(t.identifier===joy.id){joy.id=null;joy.x=joy.y=0;jb.style.display='none'}if(t.identifier===aim.id)aim.id=null}}));
 const clock=new T.Clock(),tmp=new T.Vector3();
@@ -196,7 +197,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
   if(keys.space&&P.ground){P.vy=7;P.ground=false}P.vy-=22*dt;P.pos.y+=P.vy*dt;if(P.pos.y<=1.7){P.pos.y=1.7;P.vy=0;P.ground=true}
   if(P.pos.y<3.2)collide(P.pos,.4);
   P.cd-=dt;P.sw=Math.max(0,P.sw-dt);P.kick=Math.max(0,P.kick-dt*9);
-  if(P.reload>0){P.reload-=dt;if(P.reload<=0)P.ammo[P.w]=W[P.w].mag}
+  if(P.reload>0){P.reload-=dt;if(P.reload<=0){P.reload=0;P.ammo[P.w]=W[P.w].mag}}
   if(mouse&&(W[P.w].auto||!P.fired))shoot();
   const am=P.adsT;P.adsT+=((P.ads?1:0)-P.adsT)*Math.min(1,dt*12);
   enemies.forEach(e=>{const g=e.g;
